@@ -4,7 +4,7 @@
 *Inter-University Hackathon, University of Birmingham Dubai | February 2026*
 
 > Real-time health monitoring for developers, integrated directly into IntelliJ IDEA.
-
+> Currently in the works...
 ---
 
 DevCare is an IntelliJ IDEA plugin that provides seamless health monitoring without disrupting your workflow:
@@ -29,19 +29,6 @@ All integrated directly inside your IDE - no context switching required.
 - Customizable break intervals
 - Health statistics dashboard
 
-### Gamification System
-- XP and leveling system
-- Achievement badges
-- Posture streak tracking
-- Daily/weekly summaries
-
-### IDE Integration
-- Seamless IntelliJ IDEA plugin
-- Non-intrusive status bar widget
-- Real-time notifications
-- Works alongside your development workflow
-
----
 
 ## 🛠️ Tech Stack
 
@@ -186,9 +173,9 @@ Please feel free to open an issue or submit a pull request.
 ## 👥 Team
 
 Built with ❤️ by:
-- **Nuha Aburamadan** - Plugin Development & Integration
+- **Nuha Aburamadan** - Plugin Development, Integration, Frontend Development, UI/UX
 - **Samira Alsaqqa** - Backend Development & Computer Vision
-- **Laila Elsayed** - Frontend Development & UI/UX
+
 
 
 ---
