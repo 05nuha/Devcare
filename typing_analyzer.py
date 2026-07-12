@@ -1,6 +1,10 @@
-from pynput import keyboard
 import time
 import threading
+
+try:
+    from pynput import keyboard
+except Exception:  # pynput needs a display/input backend; absent on headless hosts
+    keyboard = None
 
 
 class TypingAnalyzer:
@@ -19,30 +23,28 @@ class TypingAnalyzer:
 
         print("📝 Typing Analyzer initialized")
 
+    def record_keystroke(self, is_backspace=False, timestamp=None):
+        """Record one keystroke. Pure logic — also used by unit tests."""
+        current_time = timestamp if timestamp is not None else time.time()
+
+        self.keystrokes += 1
+        self.last_key_time = current_time
+
+        # Track for rolling average, keeping only the last 60 seconds
+        cutoff = current_time - 60
+        self.keys_last_minute.append(current_time)
+        self.keys_last_minute = [t for t in self.keys_last_minute if t > cutoff]
+
+        if is_backspace:
+            self.backspaces += 1
+            self.backspaces_last_minute.append(current_time)
+            self.backspaces_last_minute = [t for t in self.backspaces_last_minute if t > cutoff]
+
     def on_press(self, key):
         """Called when any key is pressed"""
         try:
-            current_time = time.time()
-
-            # Count keystroke
-            self.keystrokes += 1
-            self.last_key_time = current_time
-
-            # Track for rolling average
-            self.keys_last_minute.append(current_time)
-
-            # Clean old entries (keep only last 60 seconds)
-            cutoff = current_time - 60
-            self.keys_last_minute = [t for t in self.keys_last_minute if t > cutoff]
-
-            # Check if it's a backspace
-            if key == keyboard.Key.backspace:
-                self.backspaces += 1
-                self.backspaces_last_minute.append(current_time)
-                # Clean old backspaces
-                self.backspaces_last_minute = [t for t in self.backspaces_last_minute if t > cutoff]
-
-        except Exception as e:
+            self.record_keystroke(is_backspace=(key == keyboard.Key.backspace))
+        except Exception:
             # Some keys might cause errors, just ignore
             pass
 
@@ -52,6 +54,11 @@ class TypingAnalyzer:
 
     def run(self):
         """Start listening to keyboard (runs in background)"""
+        if keyboard is None:
+            raise RuntimeError(
+                "pynput is unavailable (no keyboard/display backend); "
+                "typing analysis cannot run on this machine."
+            )
         self.running = True
         print("⌨️  Keyboard listener starting...")
 
