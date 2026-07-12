@@ -3,12 +3,18 @@ from datetime import datetime, timedelta
 
 
 class BreakManager:
-    def __init__(self):
-        """Initialize break manager"""
-        self.work_start = time.time()
-        self.last_break = time.time()
+    def __init__(self, break_interval=45, time_fn=time.time):
+        """Initialize break manager.
+
+        Args:
+            break_interval: minutes between suggested breaks
+            time_fn: clock function returning epoch seconds (injectable for tests)
+        """
+        self._now = time_fn
+        self.work_start = self._now()
+        self.last_break = self.work_start
         self.breaks_taken = 0
-        self.break_interval = 45  # Suggest break every 45 minutes
+        self.break_interval = break_interval
 
         # History tracking
         self.break_history = []
@@ -20,7 +26,7 @@ class BreakManager:
         Get total minutes worked since start
         Returns: int - minutes
         """
-        elapsed = time.time() - self.work_start
+        elapsed = self._now() - self.work_start
         return int(elapsed / 60)
 
     def get_time_since_break(self):
@@ -28,7 +34,7 @@ class BreakManager:
         Get minutes since last break
         Returns: int - minutes
         """
-        elapsed = time.time() - self.last_break
+        elapsed = self._now() - self.last_break
         return int(elapsed / 60)
 
     def should_suggest_break(self):
@@ -43,7 +49,7 @@ class BreakManager:
         """
         Record that a break was taken
         """
-        current_time = time.time()
+        current_time = self._now()
 
         # Calculate how long since last break
         duration_before_break = current_time - self.last_break
@@ -126,8 +132,8 @@ class BreakManager:
 
     def reset(self):
         """Reset all counters and history"""
-        self.work_start = time.time()
-        self.last_break = time.time()
+        self.work_start = self._now()
+        self.last_break = self.work_start
         self.breaks_taken = 0
         self.break_history = []
         print("🔄 Break stats reset")

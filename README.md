@@ -185,3 +185,13 @@ Built with ❤️ by:
 ---
 
 <p align="center">Made with 💻 and ☕ at the JetBrains Hackathon 2026</p>
+
+---
+
+## 🔧 Maintenance notes (2026-07 optimization pass)
+
+- **Thread safety:** the shared status `state` dict is now guarded by a lock (it is written by the updater thread and read by Flask handlers).
+- **Security:** the server binds to `127.0.0.1` by default (`DEVCARE_HOST`/`DEVCARE_PORT` to override) and CORS is restricted to the local frontend (`DEVCARE_CORS_ORIGINS` to override).
+- **Headless-safe imports:** `typing_analyzer` no longer crashes at import time on machines without a keyboard/display backend; `BreakManager` accepts an injectable clock and configurable interval.
+- **Cleanup:** removed the redundant `/static` route (Flask serves static files natively) and an empty duplicate `core/posture_detector.py`.
+- **Tests:** `python -m pytest tests/` runs 21 offline unit tests for break scheduling and typing/stress analysis.

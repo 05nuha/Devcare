@@ -3,7 +3,7 @@ DevCare Web Application
 Flask server that serves HTML frontend and provides API
 """
 
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, jsonify, render_template
 from flask_cors import CORS
 import threading
 import time
@@ -47,9 +47,12 @@ print("=" * 60)
 app = Flask(__name__,
             static_folder='static',
             template_folder='templates')
-CORS(app)
+# Only allow the local frontend by default; override for other setups.
+CORS(app, origins=os.getenv('DEVCARE_CORS_ORIGINS', 'http://localhost:5000').split(','))
 
-# Global state dictionary
+# Global state dictionary, guarded by a lock since it's written by the
+# updater thread and read by request handlers.
+state_lock = threading.Lock()
 state = {
     'posture': 0,
     'time': '0 min',
@@ -92,27 +95,24 @@ def update_state_loop():
 
     while True:
         try:
-            # Update posture
+            updates = {}
+
             if HAS_POSTURE and posture_detector:
-                state['posture'] = posture_detector.get_score()
+                updates['posture'] = posture_detector.get_score()
 
-            # Update typing & stress
             if HAS_TYPING and typing_analyzer:
-                state['stress'] = typing_analyzer.get_stress_level()
-                state['typing_speed'] = typing_analyzer.get_typing_speed()
+                updates['stress'] = typing_analyzer.get_stress_level()
+                updates['typing_speed'] = typing_analyzer.get_typing_speed()
 
-            # Update breaks
             if HAS_BREAKS and break_manager:
                 break_status = break_manager.get_status()
-                state['time'] = f"{break_status['time_working']} min"
-                state['breaks_taken'] = break_status['breaks_taken']
-                state['should_break'] = break_status['should_break']
+                updates['time'] = f"{break_status['time_working']} min"
+                updates['breaks_taken'] = break_status['breaks_taken']
+                updates['should_break'] = break_status['should_break']
 
-            # Update overall status
-            if state['posture'] > 0:
-                state['status'] = 'Running'
-            else:
-                state['status'] = 'Waiting for webcam...'
+            with state_lock:
+                state.update(updates)
+                state['status'] = 'Running' if state['posture'] > 0 else 'Waiting for webcam...'
 
         except Exception as e:
             print(f"Error updating state: {e}")
@@ -128,26 +128,25 @@ def index():
     """Serve the main web app"""
     return render_template('index.html')
 
-@app.route('/static/<path:path>')
-def serve_static(path):
-    """Serve static files (CSS, JS)"""
-    return send_from_directory('static', path)
-
 # ============================================
 # HTTP API ENDPOINTS
 # ============================================
+# (static files are served by Flask's built-in static handler)
 
 @app.route('/api/status', methods=['GET'])
 def get_status():
     """API endpoint for getting current status"""
 
-    posture_score = state.get('posture', 0)
-    typing_speed = state.get('typing_speed', 0)
-    breaks_taken = state.get('breaks_taken', 0)
-    should_break = state.get('should_break', False)
-    session_time = state.get('time', '0 min')
-    stress_level = state.get('stress', 'Low')
-    overall_status = state.get('status', 'Starting...')
+    with state_lock:
+        snapshot = dict(state)
+
+    posture_score = snapshot.get('posture', 0)
+    typing_speed = snapshot.get('typing_speed', 0)
+    breaks_taken = snapshot.get('breaks_taken', 0)
+    should_break = snapshot.get('should_break', False)
+    session_time = snapshot.get('time', '0 min')
+    stress_level = snapshot.get('stress', 'Low')
+    overall_status = snapshot.get('status', 'Starting...')
 
     response = {
         "status": overall_status,
@@ -239,11 +238,12 @@ if __name__ == '__main__':
     # Give components 2 seconds to initialize
     time.sleep(2)
 
-    # Start Flask server
+    # Start Flask server (localhost only by default; set DEVCARE_HOST=0.0.0.0
+    # explicitly if you really want the dashboard reachable from other machines)
     try:
         app.run(
-            host='0.0.0.0',
-            port=5000,
+            host=os.getenv('DEVCARE_HOST', '127.0.0.1'),
+            port=int(os.getenv('DEVCARE_PORT', '5000')),
             debug=False,
             use_reloader=False
         )
